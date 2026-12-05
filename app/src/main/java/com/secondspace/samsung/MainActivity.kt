@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,6 +105,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedName by remember { mutableStateOf(prefs.getString("skin", "HyperOS 4") ?: "HyperOS 4") }
             var settingsOpen by remember { mutableStateOf(false) }
+            var quickPanelOpen by remember { mutableStateOf(false) }
             var query by remember { mutableStateOf("") }
             val apps by produceState(initialValue = emptyList<LaunchableApp>()) {
                 value = withContext(Dispatchers.IO) { loadApps(this@MainActivity) }
@@ -139,10 +142,18 @@ class MainActivity : ComponentActivity() {
                                 query = query,
                                 onQuery = { query = it },
                                 onSettings = { settingsOpen = true },
+                                onQuickPanel = { quickPanelOpen = true },
                                 onExit = { exitToSamsungHome() },
                                 onLaunch = { launchApp(it) }
                             )
                         }
+                    }
+                    if (quickPanelOpen && !settingsOpen) {
+                        QuickPanelDialog(
+                            skin = skin,
+                            onDismiss = { quickPanelOpen = false },
+                            onOpenSettings = { action -> openSystemSettings(action) }
+                        )
                     }
                 }
             }
@@ -165,6 +176,14 @@ class MainActivity : ComponentActivity() {
         packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
     }
 
+    private fun openSystemSettings(action: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
     private fun exitToSamsungHome() {
         val samsungHome = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_HOME)
@@ -184,6 +203,7 @@ private fun WorkspaceScreen(
     query: String,
     onQuery: (String) -> Unit,
     onSettings: () -> Unit,
+    onQuickPanel: () -> Unit,
     onExit: () -> Unit,
     onLaunch: (String) -> Unit
 ) {
@@ -194,6 +214,10 @@ private fun WorkspaceScreen(
                 Text("SECOND SPACE", color = skin.foreground.copy(alpha = .65f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(skin.name, color = skin.foreground, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(skin.panel).clickable(onClick = onQuickPanel), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.GridView, contentDescription = "Центр управления", tint = skin.accent)
+            }
+            Spacer(Modifier.width(9.dp))
             Box(Modifier.size(44.dp).clip(CircleShape).background(skin.panel).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Tune, contentDescription = "Персонализация", tint = skin.accent)
             }
@@ -274,6 +298,64 @@ private fun WorkspaceScreen(
                 Text("Нажми на логотип, чтобы выйти", color = skin.foreground.copy(alpha = .55f), fontSize = 10.sp)
             }
             Icon(Icons.Default.Apps, contentDescription = null, tint = skin.accent, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun QuickPanelDialog(
+    skin: Skin,
+    onDismiss: () -> Unit,
+    onOpenSettings: (String) -> Unit
+) {
+    val actions = listOf(
+        "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
+        "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
+        "Экран" to Settings.ACTION_DISPLAY_SETTINGS,
+        "Звук" to Settings.ACTION_SOUND_SETTINGS,
+        "Батарея" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
+        "Все настройки" to Settings.ACTION_SETTINGS
+    )
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = skin.panel,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ЦЕНТР УПРАВЛЕНИЯ", color = skin.foreground.copy(alpha = .58f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("Быстрые действия", color = skin.foreground, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("×", color = skin.foreground, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onDismiss))
+                }
+                Spacer(Modifier.height(18.dp))
+                actions.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { (label, action) ->
+                            Column(
+                                Modifier.weight(1f).padding(bottom = 10.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(skin.background)
+                                    .clickable { onDismiss(); onOpenSettings(action) }
+                                    .padding(15.dp)
+                            ) {
+                                Text(label, color = skin.foreground, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Открыть настройки", color = skin.foreground.copy(alpha = .55f), fontSize = 10.sp)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                Text(
+                    "Переключатели открывают системные настройки Android. Это безопасный режим работы без Root.",
+                    color = skin.foreground.copy(alpha = .55f),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
+                )
+            }
         }
     }
 }
