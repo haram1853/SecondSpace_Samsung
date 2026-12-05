@@ -168,7 +168,6 @@ class MainActivity : ComponentActivity() {
     private fun exitToSamsungHome() {
         val samsungHome = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_HOME)
-            .setPackage("com.sec.android.app.launcher")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             startActivity(samsungHome)
