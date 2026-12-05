@@ -230,7 +230,7 @@ private fun WorkspaceScreen(
             if (query.isNotEmpty()) Text("×", color = skin.foreground, fontSize = 21.sp, modifier = Modifier.clickable { onQuery("") })
         }
         Spacer(Modifier.height(12.dp))
-        Text("ВСЕ ПРИЛОЖЕНИЯ · \${apps.size}", color = skin.foreground.copy(alpha = .58f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("ВСЕ ПРИЛОЖЕНИЯ · ${apps.size}", color = skin.foreground.copy(alpha = .58f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Spacer(Modifier.height(8.dp))
         LazyVerticalGrid(
             columns = GridCells.Fixed(skin.columns),
