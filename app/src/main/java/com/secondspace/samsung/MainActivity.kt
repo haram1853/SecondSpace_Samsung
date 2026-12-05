@@ -138,9 +138,12 @@ class MainActivity : ComponentActivity() {
                         label = "workspace-screen"
                     ) { showSettings ->
                         if (showSettings) {
-                            SettingsScreen(selectedName, { selectedName = it; prefs.edit().putString("skin", it).apply() }) {
-                                settingsOpen = false
-                            }
+                            SettingsScreen(
+                                selected = selectedName,
+                                onSelect = { selectedName = it; prefs.edit().putString("skin", it).apply() },
+                                onSetDefaultHome = { openSystemSettings(Settings.ACTION_HOME_SETTINGS) },
+                                onBack = { settingsOpen = false }
+                            )
                         } else {
                             WorkspaceScreen(
                                 skin = skin,
@@ -578,7 +581,12 @@ private fun QuickPanelDialog(
 }
 
 @Composable
-private fun SettingsScreen(selected: String, onSelect: (String) -> Unit, onBack: () -> Unit) {
+private fun SettingsScreen(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onSetDefaultHome: () -> Unit,
+    onBack: () -> Unit
+) {
     val selectedSkin = skins.firstOrNull { it.name == selected } ?: skins.first()
     Column(Modifier.fillMaxSize().background(selectedSkin.background).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -620,6 +628,15 @@ private fun SettingsScreen(selected: String, onSelect: (String) -> Unit, onBack:
                 }
             }
         }
+        Button(
+            onClick = onSetDefaultHome,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = selectedSkin.panel, contentColor = selectedSkin.foreground)
+        ) {
+            Text("Сделать Second Space главным экраном", fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(8.dp))
         Button(
             onClick = onBack,
             modifier = Modifier.fillMaxWidth().height(52.dp),
