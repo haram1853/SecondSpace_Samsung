@@ -217,13 +217,16 @@ private fun WorkspaceScreen(
     onLaunch: (String) -> Unit
 ) {
     var appDrawerOpen by remember(skin.name) { mutableStateOf(false) }
+    var lockScreenOpen by remember { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxSize().pointerInput(appDrawerOpen) {
+        Modifier.fillMaxSize().pointerInput(appDrawerOpen, lockScreenOpen) {
             var dragTotal = 0f
             detectVerticalDragGestures(
                 onDragEnd = {
-                    if (dragTotal < -75f) appDrawerOpen = true
-                    if (dragTotal > 75f) {
+                    if (dragTotal < -75f) {
+                        if (lockScreenOpen) lockScreenOpen = false else appDrawerOpen = true
+                    }
+                    if (dragTotal > 75f && !lockScreenOpen) {
                         if (appDrawerOpen) appDrawerOpen = false else onQuickPanel()
                     }
                     dragTotal = 0f
@@ -251,6 +254,7 @@ private fun WorkspaceScreen(
                     onOpenApps = { appDrawerOpen = true },
                     onSettings = onSettings,
                     onQuickPanel = onQuickPanel,
+                    onLockScreen = { lockScreenOpen = true },
                     onExit = onExit,
                     onLaunch = onLaunch
                 )
@@ -302,6 +306,9 @@ private fun WorkspaceScreen(
                 }
             }
         }
+        if (lockScreenOpen) {
+            LockScreenScreen(skin = skin)
+        }
     }
 }
 
@@ -312,6 +319,7 @@ private fun SkinHomeScreen(
     onOpenApps: () -> Unit,
     onSettings: () -> Unit,
     onQuickPanel: () -> Unit,
+    onLockScreen: () -> Unit,
     onExit: () -> Unit,
     onLaunch: (String) -> Unit
 ) {
@@ -336,7 +344,9 @@ private fun SkinHomeScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("SECOND SPACE", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
             Text("●  ●  ▰", color = muted, fontSize = 10.sp)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("▣", color = ink, fontSize = 17.sp, modifier = Modifier.clickable(onClick = onLockScreen))
+            Spacer(Modifier.width(10.dp))
             Text("⋮", color = ink, fontSize = 22.sp, modifier = Modifier.clickable(onClick = onExit))
         }
         Spacer(Modifier.height(12.dp))
@@ -455,9 +465,53 @@ private fun SkinHomeScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Second Space · ${skin.name}", color = muted, fontSize = 9.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("▣", color = muted, fontSize = 15.sp, modifier = Modifier.clickable(onClick = onLockScreen).padding(horizontal = 9.dp))
                 Text("⚙", color = muted, fontSize = 16.sp, modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 9.dp))
                 Text("⌄", color = muted, fontSize = 18.sp, modifier = Modifier.clickable(onClick = onQuickPanel).padding(horizontal = 9.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun LockScreenScreen(skin: Skin) {
+    val now = LocalDateTime.now()
+    val clock = now.format(DateTimeFormatter.ofPattern("HH:mm"))
+    val date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru")))
+        .replaceFirstChar { it.uppercase() }
+    val lockWallpaper = when (skin.name) {
+        "Nothing OS" -> listOf(Color(0xFF090909), Color(0xFF252525), Color(0xFF080808))
+        "Pixel UI" -> listOf(Color(0xFFB8D0C2), Color(0xFF657D8D), Color(0xFF263B4B))
+        "One UI" -> listOf(Color(0xFF526B9D), Color(0xFF202D4C), Color(0xFF101522))
+        "ColorOS 17" -> listOf(Color(0xFF7967A8), Color(0xFF302747), Color(0xFF171522))
+        "HyperOS 4" -> listOf(Color(0xFF3977A8), Color(0xFF1C3555), Color(0xFF101722))
+        else -> listOf(Color(0xFF92704C), Color(0xFF34464A), Color(0xFF15191C))
+    }
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(lockWallpaper)).padding(horizontal = 26.dp, vertical = 34.dp)
+    ) {
+        Column(
+            Modifier.align(Alignment.TopCenter).padding(top = 76.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("SECOND SPACE", color = Color.White.copy(alpha = .68f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Spacer(Modifier.height(18.dp))
+            Text(clock, color = Color.White, fontSize = 82.sp, fontWeight = FontWeight.Light, letterSpacing = (-4).sp)
+            Text(date, color = Color.White.copy(alpha = .88f), fontSize = 15.sp)
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(3) {
+                    Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = .16f)))
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("ПРОВЕДИ ВВЕРХ, ЧТОБЫ ОТКРЫТЬ", color = Color.White.copy(alpha = .82f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(9.dp))
+            Box(Modifier.width(42.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .82f)))
         }
     }
 }
