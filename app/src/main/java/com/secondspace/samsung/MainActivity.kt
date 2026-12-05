@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +77,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private data class Skin(
     val name: String,
@@ -210,134 +214,90 @@ private fun WorkspaceScreen(
     onLaunch: (String) -> Unit
 ) {
     var appDrawerOpen by remember(skin.name) { mutableStateOf(false) }
-    val panelShape = RoundedCornerShape(if (skin.name == "Nothing OS") 12.dp else 26.dp)
-    Column(Modifier.fillMaxSize().background(skin.background).padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("SECOND SPACE", color = skin.foreground.copy(alpha = .62f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text(if (appDrawerOpen) "Приложения" else skin.name, color = skin.foreground, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(Modifier.size(44.dp).clip(CircleShape).background(skin.panel).clickable(onClick = onQuickPanel), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.GridView, contentDescription = "Центр управления", tint = skin.accent)
-            }
-            Spacer(Modifier.width(9.dp))
-            Box(Modifier.size(44.dp).clip(CircleShape).background(skin.panel).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Tune, contentDescription = "Настройки Second Space", tint = skin.accent)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Box(
-            Modifier.weight(1f).fillMaxWidth()
-                .pointerInput(appDrawerOpen) {
-                    var dragTotal = 0f
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (dragTotal < -75f) appDrawerOpen = true
-                            if (dragTotal > 75f) {
-                                if (appDrawerOpen) appDrawerOpen = false else onQuickPanel()
-                            }
-                            dragTotal = 0f
-                        },
-                        onVerticalDrag = { change, amount ->
-                            dragTotal += amount
-                            change.consume()
-                        }
-                    )
-                }
-        ) {
-            AnimatedContent(
-                targetState = appDrawerOpen,
-                transitionSpec = {
-                    (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
-                        (slideOutHorizontally { -it / 5 } + fadeOut())
+    Box(
+        Modifier.fillMaxSize().pointerInput(appDrawerOpen) {
+            var dragTotal = 0f
+            detectVerticalDragGestures(
+                onDragEnd = {
+                    if (dragTotal < -75f) appDrawerOpen = true
+                    if (dragTotal > 75f) {
+                        if (appDrawerOpen) appDrawerOpen = false else onQuickPanel()
+                    }
+                    dragTotal = 0f
                 },
-                label = "home-and-app-drawer"
-            ) { drawer ->
-                if (!drawer) {
-                    SkinHomeScreen(
-                        skin = skin,
-                        apps = apps,
-                        onOpenApps = { appDrawerOpen = true },
-                        onSettings = onSettings,
-                        onQuickPanel = onQuickPanel,
-                        onLaunch = onLaunch
-                    )
-                } else {
-                    Column(Modifier.fillMaxSize()) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(panelShape).background(skin.panel).padding(horizontal = 13.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = skin.foreground.copy(alpha = .6f))
-                            Spacer(Modifier.width(9.dp))
-                            BasicTextField(
-                                value = query,
-                                onValueChange = onQuery,
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(color = skin.foreground, fontSize = 14.sp),
-                                decorationBox = { inner ->
-                                    if (query.isEmpty()) Text("Найти приложение", color = skin.foreground.copy(alpha = .45f), fontSize = 14.sp)
-                                    inner()
-                                }
-                            )
-                            if (query.isNotEmpty()) {
-                                Text("×", color = skin.foreground, fontSize = 21.sp, modifier = Modifier.clickable { onQuery("") })
-                            }
+                onVerticalDrag = { change, amount ->
+                    dragTotal += amount
+                    change.consume()
+                }
+            )
+        }
+    ) {
+        AnimatedContent(
+            targetState = appDrawerOpen,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { -it / 5 } + fadeOut())
+            },
+            label = "desktop-and-app-drawer"
+        ) { drawer ->
+            if (!drawer) {
+                SkinHomeScreen(
+                    skin = skin,
+                    apps = apps,
+                    onOpenApps = { appDrawerOpen = true },
+                    onSettings = onSettings,
+                    onQuickPanel = onQuickPanel,
+                    onExit = onExit,
+                    onLaunch = onLaunch
+                )
+            } else {
+                Column(Modifier.fillMaxSize().background(skin.background).padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(skin.name.uppercase(), color = skin.foreground.copy(alpha = .55f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                            Text("Приложения", color = skin.foreground, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text("ВСЕ ПРИЛОЖЕНИЯ · ${apps.size}", color = skin.foreground.copy(alpha = .58f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(Modifier.height(8.dp))
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(skin.columns),
+                        Text("×", color = skin.foreground, fontSize = 30.sp, modifier = Modifier.clickable { appDrawerOpen = false })
+                    }
+                    Spacer(Modifier.height(15.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(if (skin.name == "Nothing OS") 12.dp else 24.dp))
+                            .background(skin.panel).padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = skin.foreground.copy(alpha = .6f))
+                        Spacer(Modifier.width(9.dp))
+                        BasicTextField(
+                            value = query,
+                            onValueChange = onQuery,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(apps, key = { it.packageName }) { app ->
-                                Column(
-                                    Modifier.fillMaxWidth().animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
-                                        .clickable { onLaunch(app.packageName) }.padding(vertical = 5.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(skin.iconRadius.dp)).background(skin.panel), contentAlignment = Alignment.Center) {
-                                        AndroidView(
-                                            factory = { context -> ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-                                            update = { it.setImageDrawable(app.icon) },
-                                            modifier = Modifier.size(43.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(app.label, color = skin.foreground, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                                }
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = skin.foreground, fontSize = 14.sp),
+                            decorationBox = { inner ->
+                                if (query.isEmpty()) Text("Найти приложение", color = skin.foreground.copy(alpha = .45f), fontSize = 14.sp)
+                                inner()
                             }
+                        )
+                        if (query.isNotEmpty()) Text("×", color = skin.foreground, fontSize = 21.sp, modifier = Modifier.clickable { onQuery("") })
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("ВСЕ ПРИЛОЖЕНИЯ · ${apps.size}", color = skin.foreground.copy(alpha = .58f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(skin.columns),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(apps, key = { it.packageName }) { app ->
+                            HomeAppIcon(app, skin, onLaunch)
                         }
                     }
+                    Text("Свайп вниз — вернуться на рабочий стол", color = skin.foreground.copy(alpha = .5f), fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(skin.panel).padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(if (skin.name == "Nothing OS") 12.dp else 16.dp))
-                    .background(skin.accent).clickable(onClick = onExit),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("S", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("Second Space", color = skin.foreground, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(if (appDrawerOpen) "Свайп вниз — домой" else "Свайп вверх — приложения", color = skin.foreground.copy(alpha = .55f), fontSize = 10.sp)
-            }
-            Icon(
-                Icons.Default.Apps,
-                contentDescription = "Открыть приложения",
-                tint = skin.accent,
-                modifier = Modifier.size(28.dp).clickable { appDrawerOpen = !appDrawerOpen }
-            )
         }
     }
 }
@@ -349,164 +309,188 @@ private fun SkinHomeScreen(
     onOpenApps: () -> Unit,
     onSettings: () -> Unit,
     onQuickPanel: () -> Unit,
+    onExit: () -> Unit,
     onLaunch: (String) -> Unit
 ) {
     val ink = skin.foreground
-    val muted = ink.copy(alpha = .62f)
-    val desktopApps = apps.take(if (skin.name == "Nothing OS") 6 else 8)
-    Column(Modifier.fillMaxSize().padding(top = 4.dp)) {
+    val muted = ink.copy(alpha = .66f)
+    val now = LocalDateTime.now()
+    val clock = now.format(DateTimeFormatter.ofPattern("HH:mm"))
+    val date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru"))).replaceFirstChar { it.uppercase() }
+    val dockApps = apps.take(4)
+    val homeApps = apps.drop(4).take(16)
+    val wallpaper = when (skin.name) {
+        "HyperOS 4" -> listOf(Color(0xFF132D49), Color(0xFF101722), Color(0xFF25334C))
+        "Nothing OS" -> listOf(Color(0xFF101010), Color(0xFF050505), Color(0xFF1A1A1A))
+        "ColorOS 17" -> listOf(Color(0xFF362C54), Color(0xFF171522), Color(0xFF30233D))
+        "Pixel UI" -> listOf(Color(0xFFDCE9E1), Color(0xFFF0F2F5), Color(0xFFDDE4EF))
+        "One UI" -> listOf(Color(0xFF28375C), Color(0xFF111522), Color(0xFF242C43))
+        else -> listOf(Color(0xFF4A3828), Color(0xFF15191C), Color(0xFF26353A))
+    }
+    Column(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(wallpaper)).padding(horizontal = 18.dp, vertical = 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("SECOND SPACE", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
+            Text("●  ●  ▰", color = muted, fontSize = 10.sp)
+            Spacer(Modifier.width(12.dp))
+            Text("⋮", color = ink, fontSize = 22.sp, modifier = Modifier.clickable(onClick = onExit))
+        }
+        Spacer(Modifier.height(12.dp))
         when (skin.name) {
-            "HyperOS 4" -> {
-                Text("ПЯТНИЦА · МОЁ ПРОСТРАНСТВО", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Spacer(Modifier.height(8.dp))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(skin.panel).clickable(onClick = onQuickPanel).padding(20.dp)) {
-                    Text("Добро пожаловать", color = muted, fontSize = 13.sp)
-                    Text("Твой день начинается здесь", color = ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MiniPill("УПРАВЛЕНИЕ", skin.accent, Color.White)
-                        MiniPill("ВИДЖЕТЫ", skin.accent.copy(alpha = .55f), ink)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Text("ИЗБРАННОЕ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Spacer(Modifier.height(8.dp))
-                DesktopApps(desktopApps, skin, 4, onLaunch)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    HomeTile("Все приложения", "Открыть список", skin, Modifier.weight(1f), onOpenApps)
-                    HomeTile("Настройки", "Изменить стиль", skin, Modifier.weight(1f), onSettings)
-                }
-            }
             "Nothing OS" -> {
-                Text("NOTHING / SECOND SPACE", color = muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(20.dp))
-                Text("MAKE IT\nYOUR SPACE.", color = ink, fontSize = 35.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.height(12.dp))
+                Text(clock, color = ink, fontSize = 58.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+                Text(date.uppercase(), color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(13.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(skin.accent))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(skin.accent))
                     Spacer(Modifier.width(8.dp))
-                    Text("ТВОИ ПРИЛОЖЕНИЯ", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
-                }
-                Spacer(Modifier.height(18.dp))
-                DesktopApps(desktopApps, skin, 3, onLaunch)
-                Spacer(Modifier.height(12.dp))
-                HomeTile("ALL APPS  ↗", "Полный список приложений", skin, Modifier.fillMaxWidth(), onOpenApps)
-                Spacer(Modifier.height(9.dp))
-                HomeTile("CONTROL CENTER", "Настройки и подключения", skin, Modifier.fillMaxWidth(), onQuickPanel)
-            }
-            "ColorOS 17" -> {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(skin.panel).padding(20.dp)) {
-                    Text("Добро пожаловать", color = muted, fontSize = 13.sp)
-                    Text("Твоё пространство", color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(13.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MiniPill("SMART SPACE", skin.accent, Color.White)
-                        MiniPill("17.0", skin.accent.copy(alpha = .45f), ink)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Text("ЧАСТО ИСПОЛЬЗУЕМЫЕ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                DesktopApps(desktopApps, skin, 4, onLaunch)
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    HomeTile("Все приложения", "Библиотека", skin, Modifier.weight(1f), onOpenApps)
-                    HomeTile("Персонализация", "Оформление", skin, Modifier.weight(1f), onSettings)
+                    Text("NOTHING SPACE  /  YOUR DEVICE", color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
                 }
             }
             "Pixel UI" -> {
-                Text("AT A GLANCE", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Spacer(Modifier.height(10.dp))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(skin.panel).padding(21.dp)) {
-                    Text("С возвращением", color = muted, fontSize = 13.sp)
-                    Text("Твой Android.\nТвои правила.", color = ink, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Поиск · Приложения · Настройки", color = muted, fontSize = 11.sp)
-                }
-                Spacer(Modifier.height(14.dp))
-                DesktopApps(desktopApps, skin, 4, onLaunch)
+                Text(clock, color = ink, fontSize = 55.sp, fontWeight = FontWeight.Normal, letterSpacing = (-2).sp)
+                Text(date, color = ink.copy(alpha = .75f), fontSize = 14.sp)
                 Spacer(Modifier.height(12.dp))
-                HomeTile("Все приложения  →", "Открыть библиотеку", skin, Modifier.fillMaxWidth(), onOpenApps)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = .72f)).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("At a glance", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Здесь будут важные события и информация", color = ink.copy(alpha = .65f), fontSize = 10.sp)
+                    }
+                    Icon(Icons.Default.Tune, contentDescription = "Настройки", tint = skin.accent, modifier = Modifier.clickable(onClick = onSettings))
+                }
             }
             "One UI" -> {
+                Text(clock, color = ink, fontSize = 54.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+                Text(date, color = muted, fontSize = 14.sp)
                 Spacer(Modifier.height(14.dp))
-                Text("Главная", color = ink, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                Text("Всё важное — внизу и под рукой", color = muted, fontSize = 13.sp)
-                Spacer(Modifier.height(18.dp))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(skin.panel).padding(18.dp)) {
-                    Text("Избранные приложения", color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    DesktopApps(desktopApps, skin, 4, onLaunch)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(skin.panel.copy(alpha = .88f)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Добро пожаловать", color = muted, fontSize = 11.sp)
+                        Text("Твой Galaxy", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("⚙", color = skin.accent, fontSize = 23.sp, modifier = Modifier.clickable(onClick = onSettings))
+                }
+            }
+            "HyperOS 4" -> {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text(clock, color = ink, fontSize = 52.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+                        Text(date, color = muted, fontSize = 12.sp)
+                    }
+                    Text("☀", color = Color(0xFFFFD18B), fontSize = 35.sp)
                 }
                 Spacer(Modifier.height(12.dp))
-                HomeTile("Все приложения", "Проведи вверх или нажми сюда", skin, Modifier.fillMaxWidth(), onOpenApps)
-                Spacer(Modifier.height(9.dp))
-                HomeTile("Быстрая панель", "Подключения и устройство", skin, Modifier.fillMaxWidth(), onQuickPanel)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(skin.panel.copy(alpha = .9f)).padding(15.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("МОЁ ПРОСТРАНСТВО", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("Всё под рукой", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("⌁", color = skin.accent, fontSize = 27.sp, modifier = Modifier.clickable(onClick = onQuickPanel))
+                }
+            }
+            "ColorOS 17" -> {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(skin.panel.copy(alpha = .9f)).padding(17.dp)) {
+                    Text(date.uppercase(), color = muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                    Text(clock, color = ink, fontSize = 48.sp, fontWeight = FontWeight.Light)
+                    Text("Твоё пространство готово", color = muted, fontSize = 11.sp)
+                }
             }
             else -> {
-                Text("ORIGIN SPACE", color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(skin.panel).padding(14.dp)) {
-                        Text("MY SPACE", color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text("Мой день", color = ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Личная панель", color = muted, fontSize = 10.sp)
-                    }
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(skin.accent).padding(14.dp).clickable(onClick = onQuickPanel)) {
-                        Text("CONTROL", color = Color.White.copy(alpha = .8f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text("Центр", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Быстрые действия", color = Color.White.copy(alpha = .8f), fontSize = 10.sp)
+                Text("ORIGIN SPACE", color = muted, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(clock, color = ink, fontSize = 48.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Column(Modifier.clip(RoundedCornerShape(18.dp)).background(skin.accent).clickable(onClick = onQuickPanel).padding(12.dp)) {
+                        Text("CONTROL", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("Центр", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Text("ПРИЛОЖЕНИЯ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Spacer(Modifier.height(8.dp))
-                DesktopApps(desktopApps, skin, 3, onLaunch)
-                Spacer(Modifier.height(10.dp))
-                HomeTile("Все приложения", "Открыть библиотеку", skin, Modifier.fillMaxWidth(), onOpenApps)
-                Spacer(Modifier.height(9.dp))
-                HomeTile("Параметры", "Персонализация", skin, Modifier.fillMaxWidth(), onSettings)
+                Text(date, color = muted, fontSize = 12.sp)
             }
         }
-        Spacer(Modifier.weight(1f))
-        Text("Свайп вверх — открыть все приложения", color = muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        Spacer(Modifier.height(18.dp))
+        when (skin.name) {
+            "Nothing OS" -> Text("APPLICATIONS  /  01—16", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+            "One UI" -> Text("Избранное", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            "Pixel UI" -> Text("Избранные приложения", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            "OriginOS" -> Text("MY APPLICATIONS", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+            else -> Text("ПРИЛОЖЕНИЯ", color = muted, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (skin.name == "Nothing OS") 3 else 4),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (skin.name == "Nothing OS") 17.dp else 13.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            items(homeApps, key = { it.packageName }) { app -> HomeAppIcon(app, skin, onLaunch) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            repeat(3) { index ->
+                Box(Modifier.padding(horizontal = 3.dp).size(if (index == 0) 6.dp else 4.dp).clip(CircleShape).background(if (index == 0) skin.accent else muted.copy(alpha = .4f)))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(if (skin.name == "Nothing OS") 18.dp else 28.dp))
+                .background(skin.panel.copy(alpha = .94f)).padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            dockApps.forEach { app -> DockAppIcon(app, skin, onLaunch) }
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(if (skin.name == "Nothing OS") 14.dp else 18.dp))
+                    .background(skin.accent).clickable(onClick = onOpenApps),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Apps, contentDescription = "Все приложения", tint = Color.White, modifier = Modifier.size(25.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Second Space · ${skin.name}", color = muted, fontSize = 9.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("⚙", color = muted, fontSize = 16.sp, modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 9.dp))
+                Text("⌄", color = muted, fontSize = 18.sp, modifier = Modifier.clickable(onClick = onQuickPanel).padding(horizontal = 9.dp))
+            }
+        }
     }
 }
 
 @Composable
-private fun DesktopApps(
-    apps: List<LaunchableApp>,
-    skin: Skin,
-    columns: Int,
-    onLaunch: (String) -> Unit
-) {
-    val rows = apps.chunked(columns)
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        rows.forEach { rowApps ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                rowApps.forEach { app ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onLaunch(app.packageName) }.padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            Modifier.size(52.dp).clip(RoundedCornerShape(skin.iconRadius.dp)).background(skin.panel),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AndroidView(
-                                factory = { context -> ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-                                update = { it.setImageDrawable(app.icon) },
-                                modifier = Modifier.size(39.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(5.dp))
-                        Text(app.label, color = skin.foreground, fontSize = 9.sp, lineHeight = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                    }
-                }
-                repeat(columns - rowApps.size) { Spacer(Modifier.weight(1f)) }
-            }
+private fun HomeAppIcon(app: LaunchableApp, skin: Skin, onLaunch: (String) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onLaunch(app.packageName) }.padding(vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.size(54.dp).clip(RoundedCornerShape(skin.iconRadius.dp)).background(skin.panel.copy(alpha = .94f)),
+            contentAlignment = Alignment.Center
+        ) {
+            AndroidView(
+                factory = { context -> ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
+                update = { it.setImageDrawable(app.icon) },
+                modifier = Modifier.size(42.dp)
+            )
         }
+        Spacer(Modifier.height(5.dp))
+        Text(app.label, color = skin.foreground, fontSize = 9.sp, lineHeight = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun DockAppIcon(app: LaunchableApp, skin: Skin, onLaunch: (String) -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(skin.iconRadius.dp)).clickable { onLaunch(app.packageName) },
+        contentAlignment = Alignment.Center
+    ) {
+        AndroidView(
+            factory = { context -> ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
+            update = { it.setImageDrawable(app.icon) },
+            modifier = Modifier.size(43.dp)
+        )
     }
 }
 
